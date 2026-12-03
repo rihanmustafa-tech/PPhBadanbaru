@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kalkulator PPh Badan</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: lembar kerja pajak yang tenang dan presisi, seperti kertas kerja konsultan
+   IDEA: alur SPT Tahunan PPh Badan sebagai satu jalur metro: laba komersial → koreksi → PKP → PPh → kredit → PPh 29
+   PICTURE: panel hasil langsung dengan angka besar dan jalur tahapan perhitungan
+   COLOUR and TYPE: putih, biru #0a5cff dominan, amber #ffb400 aksen, merah/hijau untuk kurang/lebih bayar; Figtree
+   LAYOUT: input bertab di kiri, panel hasil lengket di kanan; menumpuk di bawah 900px */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e1116);--ink:light-dark(#111418,#e9edf3);--mut:light-dark(#5b6470,#9aa4b2);--line:light-dark(#e3e7ee,#262c36);--card:light-dark(#f6f8fb,#161b23);--blue:#0a5cff;--blueInk:light-dark(#0a4fd9,#7fa8ff);--amber:#ffb400;--red:light-dark(#d01f18,#ff6b63);--green:light-dark(#008a4e,#3fd18c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+header{background:var(--blue);color:#fff;padding:22px max(5vw,16px) 0}
+header h1{font-size:clamp(28px,4vw,40px);line-height:1.05;margin:0 0 6px;font-weight:800;text-wrap:balance}
+header p{margin:0 0 16px;max-width:70ch;opacity:.9}
+nav{display:flex;gap:4px;overflow-x:auto}
+nav button{flex:none;background:transparent;color:#fff;border:0;font:600 15px Figtree,sans-serif;padding:12px 16px;min-height:44px;border-radius:10px 10px 0 0;cursor:pointer;opacity:.85}
+nav button[aria-selected=true]{background:var(--bg);color:var(--ink);opacity:1}
+nav button:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,400px);gap:32px;max-width:1240px;margin:0 auto;padding:28px max(4vw,16px) 64px}
+section[role=tabpanel]{display:none}section.on{display:block}
+h2{font-size:22px;margin:0 0 4px}h3{font-size:17px;margin:24px 0 8px}
+.hint{color:var(--mut);font-size:14px;margin:0 0 16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+label{display:block;font-size:14px;font-weight:600}
+label small{display:block;font-weight:400;color:var(--mut)}
+input,select{width:100%;font:16px Figtree,sans-serif;padding:10px 12px;min-height:44px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);margin-top:4px}
+input.num{text-align:right;font-variant-numeric:tabular-nums}
+.btn{font:600 15px Figtree,sans-serif;min-height:44px;padding:10px 16px;border-radius:10px;border:1.5px solid var(--blue);background:var(--blue);color:#fff;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--blueInk)}
+.btn.x{border:0;background:transparent;color:var(--mut);padding:8px 10px;font-size:20px;line-height:1}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{font-size:13px;color:var(--mut);font-weight:600}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td input,td select{margin:0}
+.tot td{font-weight:800;border-bottom:2px solid var(--ink)}
+.note{background:var(--card);border-inline-start:4px solid var(--amber);padding:12px 14px;border-radius:8px;font-size:14px;margin:14px 0}
+.warn{border-color:var(--red)}
+aside{position:sticky;top:16px;align-self:start;background:var(--card);border-radius:16px;padding:22px;border:1px solid var(--line)}
+.big{font-size:clamp(32px,5vw,46px);font-weight:800;line-height:1.05;font-variant-numeric:tabular-nums;white-space:nowrap}
+.lbl{font-size:14px;color:var(--mut);font-weight:600}
+.metro{list-style:none;margin:20px 0 0;padding:0;position:relative}
+.metro:before{content:"";position:absolute;left:9px;top:10px;bottom:10px;width:6px;background:var(--blue);border-radius:3px}
+.metro li{position:relative;padding:0 0 14px 34px}
+.metro li:before{content:"";position:absolute;left:2px;top:3px;width:20px;height:20px;border-radius:50%;background:var(--bg);border:5px solid var(--blue);box-sizing:border-box}
+.metro li.hl:before{border-color:var(--amber)}
+.metro b{display:block;font-variant-numeric:tabular-nums;font-size:18px}
+.metro span{font-size:13px;color:var(--mut)}
+.pill{display:inline-block;font-size:13px;font-weight:700;padding:3px 10px;border-radius:99px;background:var(--amber);color:#111}
+.kb{color:var(--red)}.lb{color:var(--green)}
+#rep{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:clamp(16px,3vw,32px)}
+#rep h4{margin:22px 0 6px;font-size:15px;color:var(--blueInk)}
+#rep table td{padding:6px}
+.scroll{overflow-x:auto}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:1px 7px;border-radius:99px;background:light-dark(#e8efff,#1d2a45);color:var(--blueInk);vertical-align:1px}
+.subt{display:flex;justify-content:space-between;gap:12px;font-weight:800;border-top:2px solid var(--ink);margin-top:12px;padding-top:8px;font-variant-numeric:tabular-nums}
+#lkTab td{padding:6px}#lkTab .h td{font-weight:700;padding-top:14px;border-bottom:0;color:var(--blueInk)}#lkTab .i td:first-child{padding-left:22px}
+#lkTab .t td{font-weight:800;border-bottom:1.5px solid var(--ink)}#lkTab .g td{font-weight:800;border-bottom:3px double var(--ink);font-size:16px}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}aside{position:static;order:-1}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:no-preference){.big{transition:color .3s}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header>
+<h1>Perhitungan &amp; Pelaporan PPh Badan</h1>
+<p>Dari laba komersial sampai PPh Pasal 29 dan angsuran PPh 25, mengikuti susunan SPT Tahunan PPh Badan di Coretax. Data tersimpan otomatis di peramban ini.</p>
+<nav role="tablist" id="tabs">
+<button role="tab" data-t="t1" aria-selected="true">1. Identitas</button>
+<button role="tab" data-t="t2">2. Laba komersial</button>
+<button role="tab" data-t="t3">3. Koreksi fiskal</button>
+<button role="tab" data-t="t4">4. Kompensasi rugi</button>
+<button role="tab" data-t="t5">5. Tarif &amp; kredit</button>
+<button role="tab" data-t="t6">6. Laporan</button>
+</nav>
+</header>
+<main>
+<div>
+<section role="tabpanel" id="t1" class="on">
+<h2>Identitas wajib pajak</h2>
+<p class="hint">Isian ini hanya tampil di laporan.</p>
+<div class="grid">
+<label>Nama wajib pajak<input id="nama" data-k="nama"></label>
+<label>NPWP<input id="npwp" data-k="npwp" inputmode="numeric"></label>
+<label>Tahun pajak<input id="tahun" data-k="tahun" inputmode="numeric"></label>
+<label>Bentuk badan<select id="jenis" data-k="jenis"><option>PT</option><option>PT Perorangan</option><option>CV</option><option>Firma</option><option>Koperasi</option><option>Yayasan/Perkumpulan</option><option>BUMN/BUMD</option></select></label>
+<label>Klasifikasi usaha (KLU)<input id="klu" data-k="klu"></label>
+<label>Penanggung jawab<input id="pj" data-k="pj"></label>
+</div>
+<div class="row"><button class="btn ghost" id="demo">Isi data contoh</button><button class="btn ghost" id="reset">Kosongkan semua</button></div>
+<div class="note">Alat bantu ini menghitung PPh Badan wajib pajak dalam negeri dengan pembukuan. Ia tidak menggantikan formulir Coretax; angka di tab Laporan disusun agar mudah dipindahkan ke Induk SPT dan lampirannya.</div>
+</section>
+
+<section role="tabpanel" id="t2">
+<h2>Laporan laba rugi komersial</h2>
+<p class="hint">Disusun dengan metode fungsi beban sesuai PSAK 201 (dahulu PSAK 1) dan SAK EP. Isi dalam rupiah penuh. Pos yang diawali “Dikurangi” diisi dengan angka positif; pos laba (rugi) boleh bernilai negatif. Pos berlabel <span class="tag">uji koreksi</span> otomatis masuk ke daftar transaksi di tab Koreksi fiskal.</p>
+<label style="max-width:420px">Kerangka standar akuntansi<select data-k="std">
+<option value="SAK">SAK (PSAK 201), entitas dengan akuntabilitas publik / pilihan</option>
+<option value="SAK EP">SAK EP (Entitas Privat), menggantikan SAK ETAP sejak 2025</option>
+<option value="SAK EMKM">SAK EMKM</option>
+</select></label>
+<div id="lkForm"></div>
+<h3 style="margin-top:28px">Laporan laba rugi dan penghasilan komprehensif lain</h3>
+<div class="scroll"><table id="lkTab"></table></div>
+<div class="note">Untuk periode yang dimulai 1 Januari 2027, PSAK 201 akan digantikan PSAK 118 (merujuk IFRS 18), yang mengelompokkan laba rugi ke kategori operasi, investasi dan pendanaan. Untuk tahun buku 2026, susunan di atas masih berlaku.</div>
+</section>
+
+<section role="tabpanel" id="t3">
+<h2>Koreksi fiskal</h2>
+<p class="hint">Rekonsiliasi fiskal (Lampiran 1). Koreksi positif menambah laba, koreksi negatif mengurangi.</p>
+<h3 style="margin-top:8px">A. Transaksi: koreksi terdeteksi otomatis</h3>
+<p class="hint">Masukkan akun atau transaksi yang perlu diuji. Keterangan dibaca untuk menentukan koreksinya, misalnya “jamuan klien”, “denda pajak”, “bunga deposito”, “dividen” atau “penyusutan”. Isi kolom <b>Diakui fiskal</b> bila nilai fiskalnya berbeda (penyusutan, biaya yang hanya sebagian boleh). Pilihan di kolom Koreksi bisa diganti manual.</p>
+<div class="scroll"><table class="stack"><thead><tr><th>Keterangan</th><th>Jenis</th><th class="n">Jumlah komersial</th><th>Nominatif</th><th class="n">Diakui fiskal</th><th>Koreksi</th><th></th></tr></thead><tbody id="xTab"></tbody></table></div>
+<div class="row"><button class="btn" id="addX">Tambah transaksi</button><button class="btn ghost" id="impT">Tempel dari Excel</button><span class="hint" id="xSum" style="margin:0"></span></div>
+<div id="impBox" hidden style="margin-top:12px">
+<label>Tempel baris dari Excel atau Sheets<small>Kolom: Keterangan · Jenis (biaya/pendapatan, boleh dikosongkan) · Jumlah · Nominatif (ya/tidak) · Diakui fiskal. Pemisah tab atau titik koma.</small>
+<textarea id="impTx" rows="5" style="width:100%;font:15px Figtree,sans-serif;padding:10px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);margin-top:4px"></textarea></label>
+<div class="row"><button class="btn" id="impGo">Impor baris</button><span class="hint" id="impMsg" style="margin:0"></span></div>
+</div>
+<h3>B. Hasil koreksi otomatis</h3>
+<div class="scroll"><table class="stack"><thead><tr><th>Uraian</th><th>Jenis beda</th><th>Arah</th><th class="n">Jumlah (Rp)</th><th>Sumber</th></tr></thead><tbody id="aTab"></tbody></table></div>
+<h3>C. Koreksi manual tambahan</h3>
+<div class="row" style="margin-top:0"><select id="preset" style="flex:1 1 280px;margin:0"></select><button class="btn" id="addK">Tambah koreksi</button></div>
+<div class="scroll" style="margin-top:14px"><table class="stack"><thead><tr><th>Uraian</th><th>Jenis beda</th><th>Arah</th><th class="n">Jumlah (Rp)</th><th></th></tr></thead><tbody id="kTab"></tbody></table></div>
+<table style="margin-top:8px"><tbody id="kSum"></tbody></table>
+<div class="note">Penghasilan yang dikenai PPh final dan yang bukan objek pajak (Lampiran 4) dikoreksi negatif; biaya yang terkait dengannya dikoreksi positif. Sejak UU HPP, natura dapat dibiayakan sepanjang memenuhi PMK 66/2023.</div>
+</section>
+
+<section role="tabpanel" id="t4">
+<h2>Kompensasi kerugian</h2>
+<p class="hint">Sisa rugi fiskal tahun-tahun sebelumnya. Kerugian hanya dapat dikompensasikan paling lama 5 tahun (Pasal 6 ayat 2 UU PPh) dan dipakai dari tahun terlama.</p>
+<div class="scroll"><table class="stack"><thead><tr><th>Tahun rugi</th><th class="n">Sisa rugi (Rp)</th><th class="n">Dikompensasi</th><th class="n">Sisa akhir</th><th>Status</th><th></th></tr></thead><tbody id="rTab"></tbody></table></div>
+<div class="row"><button class="btn" id="addR">Tambah tahun rugi</button></div>
+<div id="rNote"></div>
+</section>
+
+<section role="tabpanel" id="t5">
+<h2>Tarif dan kredit pajak</h2>
+<label style="margin-top:12px">Skema tarif<select id="skema" data-k="skema">
+<option value="31e">Pasal 31E ayat (1): diskon 50% (peredaran bruto ≤ Rp50 miliar)</option>
+<option value="umum">Tarif umum Pasal 17 ayat (1) huruf b: 22%</option>
+<option value="tbk">Perseroan terbuka Pasal 17 ayat (2b): 19%</option>
+<option value="final">PPh final UMKM 0,5% (PP 55/2022 jo. PP 20/2026)</option>
+</select></label>
+<div class="grid" style="margin-top:14px">
+<label>Peredaran bruto untuk uji fasilitas<small>Kosongkan = peredaran usaha + pendapatan luar usaha</small><input class="num" data-k="pb"></label>
+</div>
+<div id="skNote"></div>
+<h3>Kredit pajak (Lampiran 3 dan 6)</h3>
+<div class="grid">
+<label>PPh Pasal 22 dipungut<input class="num" data-k="p22"></label>
+<label>PPh Pasal 23 dipotong<input class="num" data-k="p23"></label>
+<label>PPh Pasal 24 (maks. yang dapat dikreditkan)<input class="num" data-k="p24"></label>
+<label>PPh Pasal 25 dibayar sendiri<input class="num" data-k="p25"></label>
+<label>STP PPh Pasal 25 (pokok)<input class="num" data-k="stp"></label>
+</div>
+</section>
+
+<section role="tabpanel" id="t6">
+<h2>Laporan perhitungan</h2>
+<p class="hint">Ringkasan dengan rujukan bagian SPT. Salin lalu tempel ke Word, Google Docs atau Excel.</p>
+<div class="row" style="margin:0 0 14px"><button class="btn" id="cpT">Salin sebagai tabel (Excel)</button><button class="btn ghost" id="cpX">Salin sebagai teks</button><span id="cpMsg" class="hint" style="margin:0"></span></div>
+<div id="rep"></div>
+</section>
+</div>
+
+<aside aria-live="polite">
+<div class="lbl" id="resL">PPh kurang bayar (Pasal 29)</div>
+<div class="big" id="resV">Rp0</div>
+<div style="margin-top:8px"><span class="pill" id="resP"></span></div>
+<ol class="metro" id="metro"></ol>
+<div class="hint" id="due" style="margin:6px 0 0"></div>
+</aside>
+</main>
+
+<script>
+{
+const KEY='pphBadan.v1';
+const blank=()=>({nama:'',npwp:'',tahun:'2026',jenis:'PT',klu:'',pj:'',std:'SAK EP',lk:{},lkx:{},skema:'31e',pb:'',p22:0,p23:0,p24:0,p25:0,stp:0,kor:[],rugi:[],trx:[]});
+/* Pos laporan laba rugi: [kunci, label, tanda dalam kelompok, uji koreksi ('b' biaya / 'p' pendapatan), boleh negatif] */
+const LKD=[
+{id:'pend',h:'Pendapatan',sub:'Pendapatan neto',items:[['jual','Penjualan / pendapatan dari kontrak dengan pelanggan (PSAK 115)'],['retur','Dikurangi: retur, potongan dan diskon penjualan',-1]]},
+{id:'bpp',h:'Beban pokok pendapatan',neg:1,sub:'Jumlah beban pokok pendapatan',items:[['pAwal','Persediaan awal'],['beli','Pembelian'],['angkut','Beban angkut pembelian'],['returBeli','Dikurangi: retur dan potongan pembelian',-1],['prod','Biaya produksi (bahan baku, tenaga kerja langsung, overhead)'],['pAkhir','Dikurangi: persediaan akhir',-1],['bppJasa','Beban pokok jasa / proyek']]},
+{id:'bj',h:'Beban penjualan',neg:1,sub:'Jumlah beban penjualan',items:[['bjGaji','Gaji, upah dan komisi tenaga penjualan'],['bjIklan','Iklan dan promosi'],['bjKirim','Pengiriman dan distribusi'],['bjEnt','Jamuan dan entertainment',1,'b'],['bjLain','Beban penjualan lainnya']]},
+{id:'bu',h:'Beban umum dan administrasi',neg:1,sub:'Jumlah beban umum dan administrasi',items:[['buGaji','Gaji, upah dan tunjangan'],['buImb','Beban imbalan kerja (PSAK 219)',1,'b'],['buSewa','Sewa jangka pendek / aset bernilai rendah'],['buUtil','Listrik, air dan telekomunikasi'],['buSusut','Beban penyusutan aset tetap',1,'b'],['buAmort','Beban amortisasi aset takberwujud',1,'b'],['buAsur','Asuransi'],['buPel','Pemeliharaan dan perbaikan'],['buPerl','Perlengkapan dan alat tulis kantor'],['buProf','Jasa profesional (audit, konsultan, hukum)'],['buJal','Perjalanan dinas'],['buSumb','Sumbangan dan CSR',1,'b'],['buPajak','Pajak dan retribusi daerah (selain pajak penghasilan)'],['buDenda','Denda dan sanksi',1,'b'],['buCkpn','Kerugian penurunan nilai piutang (CKPN)',1,'b'],['buLain','Beban umum lainnya']]},
+{id:'lain',h:'Pendapatan (beban) lain-lain',sub:'Pendapatan (beban) lain-lain neto',items:[['plBunga','Pendapatan bunga deposito dan jasa giro',1,'p'],['plDiv','Pendapatan dividen',1,'p'],['plSewa','Pendapatan sewa tanah / bangunan',1,'p'],['plAset','Laba (rugi) pelepasan aset tetap',1,'p',1],['plKurs','Laba (rugi) selisih kurs',1,0,1],['plLain','Pendapatan lain-lain'],['blLain','Dikurangi: beban lain-lain',-1]]},
+{id:'bk',h:'Biaya keuangan',neg:1,sub:'Jumlah biaya keuangan',items:[['bkBunga','Beban bunga pinjaman'],['bkSewa','Beban bunga liabilitas sewa (PSAK 116)'],['bkAdm','Provisi dan biaya administrasi pinjaman']]},
+{id:'asos',h:'Bagian laba (rugi) entitas asosiasi',sub:'Jumlah bagian laba (rugi) entitas asosiasi',items:[['asos','Bagian laba (rugi) entitas asosiasi dan ventura bersama (metode ekuitas)',1,'p',1]]},
+{id:'pjk',h:'Beban pajak penghasilan',items:[['ptTang','Beban (manfaat) pajak tangguhan (PSAK 212); isi negatif bila manfaat',1,0,1]]},
+{id:'oci',h:'Penghasilan komprehensif lain (neto setelah pajak)',sub:'Jumlah penghasilan komprehensif lain',items:[['ociTetap','Pos yang tidak akan direklasifikasi ke laba rugi (pengukuran kembali imbalan pasti, surplus revaluasi)',1,0,1],['ociRekl','Pos yang akan direklasifikasi ke laba rugi (selisih kurs penjabaran, lindung nilai arus kas)',1,0,1]]}];
+const LKX=LKD.flatMap(s=>s.items).filter(i=>i[3]);
+function lkCalc(){
+const g=k=>n(S.lk[k]),t={};
+for(const s of LKD)t[s.id]=s.items.reduce((a,i)=>a+(i[2]||1)*g(i[0]),0);
+const r={...t};
+r.bruto=t.pend-t.bpp;r.bebanUsaha=t.bj+t.bu;r.usaha=r.bruto-r.bebanUsaha;
+r.lsp=r.usaha+t.lain-t.bk+t.asos;
+r.pend=t.pend;r.plPos=['plBunga','plDiv','plSewa','plLain'].reduce((a,k)=>a+Math.max(0,g(k)),0)+Math.max(0,g('plAset'))+Math.max(0,g('plKurs'));
+return r;
+}
+function allTrx(){
+const v=LKX.filter(i=>n(S.lk[i[0]])!==0).map(i=>{const x=S.lkx[i[0]]||{};return{d:i[1],t:i[3]==='p'?'pendapatan':'biaya',v:n(S.lk[i[0]]),nom:!!x.nom,f:x.f??'',ov:x.ov||'auto',lk:i[0]}});
+return[...v,...S.trx];
+}
+const RULES=[
+{t:'biaya',re:/(denda|sanksi|bunga stp|bunga penagihan|\bskp\b|pph\s*(pasal\s*)?21\s*ditanggung|pph\s*(pasal\s*)?(25|29)\b|pph badan|pajak penghasilan)/,p:2,w:'PPh dan sanksi pajak tidak dapat dibiayakan (Pasal 9 ayat 1 huruf h & k)'},
+{t:'biaya',re:/(sumbangan|donasi|bantuan sosial|\bcsr\b|santunan|sedekah|infa[qk]|zakat)/,p:1,w:'Sumbangan (Pasal 9 ayat 1 huruf g). Jika memenuhi PP 93/2010 atau zakat menurut PP 60/2010, ubah ke Tidak dikoreksi'},
+{t:'biaya',re:/(entertain|jamuan|representasi|hiburan|jamu tamu)/,p:3,nom:true,w:'Entertainment tanpa daftar nominatif tidak dapat dibiayakan'},
+{t:'biaya',re:/(pribadi|pemegang saham|keluarga (direksi|pemilik))/,p:5,w:'Biaya untuk kepentingan pribadi (Pasal 9 ayat 1 huruf i)'},
+{t:'biaya',re:/(cadangan|penyisihan|provisi|penurunan nilai|ckpn|imbalan pasca|imbalan kerja)/,p:7,w:'Cadangan/penyisihan/akrual belum dapat dibiayakan (Pasal 9 ayat 1 huruf c); isi Diakui fiskal dengan jumlah yang benar-benar dibayar atau dihapus'},
+{t:'biaya',re:/(penyusutan|amortisasi|depresiasi)/,p:8,dep:true,w:'Penyusutan/amortisasi: isi Diakui fiskal (Lampiran 9) agar selisihnya terhitung'},
+{t:'pendapatan',re:/(deposito|jasa giro|tabungan|diskonto|obligasi|sewa tanah|sewa bangunan|sewa gedung|sewa ruang|pendapatan sewa|pengalihan (hak atas )?tanah|hadiah undian|jasa konstruksi)/,p:9,w:'Penghasilan dikenai PPh final (Pasal 4 ayat 2)'},
+{t:'pendapatan',re:/(entitas asosiasi|ventura bersama|metode ekuitas)/,p:13,w:'Bagian laba metode ekuitas belum merupakan penghasilan fiskal; yang dikenai/dikecualikan adalah dividen saat diterima'},
+{t:'pendapatan',re:/(dividen|bagian laba|hibah|sumbangan diterima)/,p:10,w:'Bukan objek pajak (Pasal 4 ayat 3)'}];
+const INC=/^(pendapatan|penghasilan)|deposito|jasa giro|dividen|bagian laba|hibah diterima|sumbangan diterima/;
+const PRESETS=[
+['Biaya yang tidak berhubungan dengan 3M (Pasal 6 ayat 1)','tetap','+'],
+['Sumbangan / bantuan (Pasal 9 ayat 1 huruf g)','tetap','+'],
+['PPh dan sanksi pajak (Pasal 9 ayat 1 huruf h & k)','tetap','+'],
+['Biaya entertainment tanpa daftar nominatif','tetap','+'],
+['Natura yang tidak dapat dibiayakan (PMK 66/2023)','tetap','+'],
+['Biaya untuk kepentingan pribadi pemegang saham','tetap','+'],
+['Biaya terkait penghasilan final / non-objek','tetap','+'],
+['Pembentukan cadangan / penyisihan (Pasal 9 ayat 1 huruf c)','waktu','+'],
+['Selisih penyusutan/amortisasi komersial di atas fiskal','waktu','+'],
+['Penghasilan dikenai PPh final (bunga deposito, sewa, dll.)','tetap','-'],
+['Penghasilan bukan objek pajak (dividen DN, dll.)','tetap','-'],
+['Selisih penyusutan/amortisasi fiskal di atas komersial','waktu','-'],
+['Koreksi lainnya','tetap','+'],
+['Bagian laba entitas asosiasi (metode ekuitas)','tetap','-']];
+let S;try{S=JSON.parse(localStorage.getItem(KEY))||blank()}catch(e){S=blank()}
+S={...blank(),...S};
+if(S.omzet!=null&&!Object.keys(S.lk).length){S.lk={jual:S.omzet,bppJasa:S.hpp,buLain:S.biaya,plLain:S.plu,blLain:S.blu}}
+for(const k of ['omzet','hpp','biaya','plu','blu'])delete S[k];
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const n=v=>{const s=String(v??'').replace(/[^\d-]/g,'');const x=parseInt(s,10);return isNaN(x)?0:x};
+const rp=v=>(v<0?'(':'')+'Rp'+Math.abs(Math.round(v)).toLocaleString('id-ID')+(v<0?')':'');
+const fm=v=>Math.round(v).toLocaleString('id-ID');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const NUMK=['pb','p22','p23','p24','p25','stp'];
+
+function detect(x){
+const s=(x.d||'').toLowerCase(),v=n(x.v),fis=x.f===''||x.f==null?null:n(x.f);
+const diff=fis==null?null:x.t==='biaya'?v-fis:fis-v;
+if(x.ov==='none')return{p:-1,why:'Tidak dikoreksi (dipilih manual)'};
+if(x.ov!=null&&x.ov!=='auto'){const p=+x.ov;return{p,a:PRESETS[p][2],amt:diff!=null?Math.abs(diff):v,why:'Dipilih manual'}}
+const r=RULES.find(r=>r.t===x.t&&r.re.test(s));
+if(diff!=null){
+ if(diff===0)return{p:-1,why:'Nilai komersial sama dengan fiskal'};
+ let p=r?r.p:12;
+ if(p===8)p=diff>0?8:11;else if(diff<0&&p!==7)p=12;else if(diff>0&&PRESETS[p][2]==='-')p=12;
+ return{p,a:diff>0?'+':'-',amt:Math.abs(diff),why:r?r.w:'Selisih nilai komersial dan fiskal'}}
+if(!r)return{p:-1,why:'Tidak ada koreksi terdeteksi'};
+if(r.nom&&x.nom)return{p:-1,why:'Ada daftar nominatif: dapat dibiayakan'};
+if(r.dep)return{p:-1,why:r.w,need:1};
+const a=PRESETS[r.p][2];return v<0?{p:r.p,a:a==='+'?'-':'+',amt:-v,why:r.w+' (nilai negatif: arah koreksi dibalik)'}:{p:r.p,a,amt:v,why:r.w};
+}
+function autoKor(){
+const g={};
+for(const x of allTrx()){const d=detect(x);if(d.p<0||!d.amt)continue;const k=d.p+d.a;
+ (g[k]||(g[k]={u:PRESETS[d.p][0],j:PRESETS[d.p][1],a:d.a,v:0,auto:1,src:[]})).v+=d.amt;g[k].src.push(x.d||'(tanpa keterangan)')}
+return Object.values(g);
+}
+function calc(){
+const th=n(S.tahun)||2026;
+const lk=lkCalc();lk.laba=lk.lsp;
+let pos=0,neg=0,posT=0,posW=0,negT=0,negW=0;
+const auto=autoKor(),all=[...auto,...S.kor];
+for(const k of all){const v=n(k.v);if(k.a==='+'){pos+=v;k.j==='tetap'?posT+=v:posW+=v}else{neg+=v;k.j==='tetap'?negT+=v:negW+=v}}
+const neto=lk.laba+pos-neg;
+let avail=Math.max(0,neto),komp=0;
+const rugi=[...S.rugi].map((r,i)=>({...r,i,th:n(r.th),v:n(r.v)})).sort((a,b)=>a.th-b.th);
+for(const r of rugi){r.ok=r.th>=th-5&&r.th<th;r.use=0;if(r.ok&&avail>0){r.use=Math.min(avail,r.v);avail-=r.use;komp+=r.use}r.sisa=r.v-r.use}
+const pkpRaw=Math.max(0,neto-komp);
+const pkp=Math.floor(pkpRaw/1000)*1000;
+const pb=S.pb===''||S.pb==null?lk.pend+lk.plPos:n(S.pb);
+let pph=0,det='',pkpF=0,final=0;
+if(S.skema==='umum'){pph=pkp*.22;det='22% × PKP'}
+else if(S.skema==='tbk'){pph=pkp*.19;det='19% × PKP (22% − 3%)'}
+else if(S.skema==='31e'){
+ if(pb<=4.8e9){pkpF=pkp;pph=pkp*.11;det='Seluruh PKP × 11%'}
+ else if(pb<=5e10){pkpF=Math.floor(4.8e9/pb*pkp);pph=pkpF*.11+(pkp-pkpF)*.22;det='Sebagian PKP mendapat fasilitas'}
+ else{pph=pkp*.22;det='Peredaran bruto > Rp50 miliar: tarif umum 22%'}
+}else{final=Math.floor(Math.max(0,lk.pend)*.005);pph=0;det='PPh final 0,5% dilunasi tiap bulan, tidak dihitung ulang di sini'}
+pph=Math.floor(pph);
+const kr24=S.p22+S.p23+S.p24;
+const kredit=kr24+S.p25+S.stp;
+const pph29=pph-kredit;
+const ang25=S.skema==='final'?0:Math.max(0,Math.floor((pph-kr24)/12));
+const rugiBaru=neto<0?-neto:0;
+lk.pjkKini=pph+final;const emkm=S.std==='SAK EMKM';lk.tang=emkm?0:lk.pjk;lk.lth=lk.lsp-lk.pjkKini-lk.tang;lk.tpk=lk.lth+(S.std==='SAK EMKM'?0:lk.oci);
+return{th,lk,auto,all,pos,neg,posT,posW,negT,negW,neto,komp,rugi,pkpRaw,pkp,pb,pph,det,pkpF,final,kr24,kredit,pph29,ang25,rugiBaru};
+}
+
+function lkForm(){
+const emkm=S.std==='SAK EMKM';
+$('#lkForm').innerHTML=LKD.filter(s=>!(emkm&&(s.id==='oci'||s.id==='pjk'))).map(s=>`<h3>${s.h}</h3><div class="grid">${s.items.map(i=>`<label>${esc(i[1])}${i[3]?' <span class="tag">uji koreksi</span>':''}<input class="num" data-l="${i[0]}" inputmode="numeric"></label>`).join('')}</div>${s.id==='pjk'?'<p class="hint" style="margin:8px 0 0">Beban pajak kini diambil otomatis dari hasil perhitungan PPh terutang.</p>':''}${s.sub?`<div class="subt"><span>${s.sub}</span><span data-sub="${s.id}"></span></div>`:''}`).join('');
+for(const el of $$('[data-l]')){const k=el.dataset.l;
+ el.value=S.lk[k]?fm(n(S.lk[k])):'';
+ el.oninput=()=>{const was=!!n(S.lk[k]);S.lk[k]=n(el.value);render(LKX.some(i=>i[0]===k))};
+ el.onblur=()=>{el.value=S.lk[k]?fm(n(S.lk[k])):''}}
+}
+function bind(){
+lkForm();
+for(const el of $$('[data-k]')){
+ const k=el.dataset.k;
+ el.value=NUMK.includes(k)?(S[k]===''||S[k]==null?'':(k==='pb'&&S.pb===''?'':fm(n(S[k])))):S[k];
+ el.oninput=()=>{S[k]=NUMK.includes(k)?(k==='pb'&&el.value.trim()===''?'':n(el.value)):el.value;if(k==='std'){lkForm();render(true)}else render(false)};
+ if(el.classList.contains('num'))el.onblur=()=>{if(el.value.trim()!=='')el.value=fm(n(el.value))};
+}
+}
+
+function korRows(){
+$('#kTab').innerHTML=S.kor.length?S.kor.map((k,i)=>`<tr>
+<td><input aria-label="Uraian" data-i="${i}" data-f="u" value="${esc(k.u)}"></td>
+<td><select aria-label="Jenis beda" data-i="${i}" data-f="j"><option value="tetap"${k.j==='tetap'?' selected':''}>Beda tetap</option><option value="waktu"${k.j==='waktu'?' selected':''}>Beda waktu</option></select></td>
+<td><select aria-label="Arah" data-i="${i}" data-f="a"><option value="+"${k.a==='+'?' selected':''}>Positif (+)</option><option value="-"${k.a==='-'?' selected':''}>Negatif (−)</option></select></td>
+<td><input aria-label="Jumlah" class="num" data-i="${i}" data-f="v" value="${k.v?fm(n(k.v)):''}"></td>
+<td><button class="btn x" aria-label="Hapus" data-del="${i}">×</button></td></tr>`).join(''):'<tr><td colspan="5" class="hint">Belum ada koreksi. Pilih jenis koreksi di atas lalu tekan Tambah.</td></tr>';
+for(const el of $$('#kTab [data-f]')){const k=S.kor[el.dataset.i],f=el.dataset.f;
+ el.oninput=el.onchange=()=>{k[f]=f==='v'?n(el.value):el.value;render(false)};
+ if(f==='v')el.onblur=()=>{el.value=k.v?fm(k.v):''}}
+for(const b of $$('#kTab [data-del]'))b.onclick=()=>{S.kor.splice(+b.dataset.del,1);render(true)};
+}
+const detTxt=d=>d.p<0?`<span class="hint" style="margin:0">${esc(d.why)}</span>`:`<b class="${d.a==='+'?'kb':'lb'}">${d.a==='+'?'+':'−'}${fm(d.amt)}</b> <span class="hint" style="margin:0">${esc(PRESETS[d.p][0])}. ${esc(d.why)}</span>`;
+function trxRows(){
+const opt=x=>`<option value="auto"${!x.ov||x.ov==='auto'?' selected':''}>Otomatis</option><option value="none"${x.ov==='none'?' selected':''}>Tidak dikoreksi</option>`+PRESETS.map((p,i)=>`<option value="${i}"${x.ov===String(i)?' selected':''}>${p[2]==='+'?'(+)':'(−)'} ${esc(p[0])}</option>`).join('');
+const L=allTrx(),nv=L.length-S.trx.length;
+$('#xTab').innerHTML=L.length?L.map((x,j)=>{const i=j-nv,lk=x.lk;
+ const at=lk?`data-lk="${lk}"`:`data-i="${i}"`;
+ return`<tr>
+<td>${lk?`${esc(x.d)} <span class="tag">laba rugi</span>`:`<input aria-label="Keterangan" ${at} data-f="d" value="${esc(x.d)}" placeholder="mis. Jamuan klien">`}</td>
+<td>${lk?(x.t==='biaya'?'Biaya':'Pendapatan'):`<select aria-label="Jenis" ${at} data-f="t"><option value="biaya"${x.t==='biaya'?' selected':''}>Biaya</option><option value="pendapatan"${x.t==='pendapatan'?' selected':''}>Pendapatan</option></select>`}</td>
+<td${lk?' class="n"':''}>${lk?fm(x.v):`<input aria-label="Jumlah komersial" class="num" ${at} data-f="v" value="${x.v?fm(n(x.v)):''}">`}</td>
+<td>${x.t==='biaya'?`<label style="display:flex;align-items:center;gap:6px;font-weight:400;min-height:44px"><input type="checkbox" ${at} data-f="nom"${x.nom?' checked':''} style="width:20px;min-height:20px;margin:0"> Ada</label>`:''}</td>
+<td><input aria-label="Diakui fiskal" class="num" ${at} data-f="f" value="${x.f===''||x.f==null?'':fm(n(x.f))}" placeholder="opsional"></td>
+<td style="min-width:220px"><select aria-label="Koreksi" ${at} data-f="ov">${opt(x)}</select><div data-o="det" style="font-size:13px;margin-top:4px">${detTxt(detect(x))}</div></td>
+<td>${lk?'':`<button class="btn x" aria-label="Hapus" data-del="${i}">×</button>`}</td></tr>`}).join(''):'<tr><td colspan="7" class="hint">Belum ada transaksi. Pos laba rugi berlabel uji koreksi akan muncul di sini, atau tambah transaksi sendiri.</td></tr>';
+for(const el of $$('#xTab [data-f]')){const f=el.dataset.f,lk=el.dataset.lk;
+ const x=lk?(S.lkx[lk]||(S.lkx[lk]={nom:false,f:'',ov:'auto'})):S.trx[el.dataset.i];
+ el.oninput=el.onchange=()=>{
+  if(f==='nom')x.nom=el.checked;else if(f==='v')x.v=n(el.value);else if(f==='f')x.f=el.value.trim()===''?'':n(el.value);else x[f]=el.value;
+  if(f==='d'&&!x.tTouched)x.t=INC.test(el.value.toLowerCase())?'pendapatan':'biaya',el.closest('tr').querySelector('[data-f=t]').value=x.t;
+  if(f==='t')x.tTouched=1;
+  render(false)};
+ if(f==='v'||f==='f')el.onblur=()=>{const w=f==='v'?x.v:x.f;el.value=w===''||w==null||(f==='v'&&!w)?'':fm(n(w))}}
+for(const b of $$('#xTab [data-del]'))b.onclick=()=>{S.trx.splice(+b.dataset.del,1);render(true)};
+}
+function trxLive(c){
+const L=allTrx();
+$$('#xTab [data-o=det]').forEach((el,i)=>{if(L[i])el.innerHTML=detTxt(detect(L[i]))});
+const hit=L.filter(x=>detect(x).p>=0).length,need=L.filter(x=>detect(x).need).length;
+$('#xSum').textContent=L.length?`${L.length} pos/transaksi · ${hit} dikoreksi`+(need?` · ${need} perlu nilai fiskal`:''):'';
+$('#aTab').innerHTML=c.auto.length?c.auto.map(k=>`<tr><td>${esc(k.u)}</td><td>${k.j==='tetap'?'Beda tetap':'Beda waktu'}</td><td>${k.a==='+'?'Positif (+)':'Negatif (−)'}</td><td class="n">${fm(k.v)}</td><td class="hint" style="margin:0">${esc(k.src.join(', '))}</td></tr>`).join(''):'<tr><td colspan="5" class="hint">Belum ada koreksi otomatis.</td></tr>';
+}
+function importRows(txt){
+let ok=0;
+for(const line of txt.split(/\r?\n/)){
+ if(!line.trim())continue;
+ const c=line.split(line.includes('\t')?'\t':';').map(s=>s.trim());
+ let d=c[0],t,v,nom,f;
+ if(/^(biaya|beban|pendapatan|penghasilan)$/i.test(c[1]||'')){t=/^(pendapatan|penghasilan)$/i.test(c[1])?'pendapatan':'biaya';v=c[2];nom=c[3];f=c[4]}
+ else{v=c[1];nom=c[2];f=c[3];t=INC.test(d.toLowerCase())?'pendapatan':'biaya'}
+ if(!d||!/\d/.test(v||''))continue;
+ S.trx.push({d,t,v:Math.abs(n(v)),nom:/^(ya|y|ada|1|true)$/i.test(nom||''),f:f&&/\d/.test(f)?n(f):'',ov:'auto'});ok++}
+return ok;
+}
+function rugiRows(c){
+const byI=Object.fromEntries(c.rugi.map(r=>[r.i,r]));
+$('#rTab').innerHTML=S.rugi.length?S.rugi.map((r,i)=>{const x=byI[i];return`<tr>
+<td><input aria-label="Tahun rugi" inputmode="numeric" data-i="${i}" data-f="th" value="${esc(r.th)}"></td>
+<td><input aria-label="Sisa rugi" class="num" data-i="${i}" data-f="v" value="${r.v?fm(n(r.v)):''}"></td>
+<td class="n" data-o="use">${fm(x.use)}</td><td class="n" data-o="sisa">${fm(x.sisa)}</td>
+<td data-o="st">${x.ok?'Dapat dikompensasi':'<span class="kb">Kedaluwarsa / tidak valid</span>'}</td>
+<td><button class="btn x" aria-label="Hapus" data-del="${i}">×</button></td></tr>`}).join(''):'<tr><td colspan="6" class="hint">Tidak ada sisa rugi fiskal.</td></tr>';
+for(const el of $$('#rTab [data-f]')){const r=S.rugi[el.dataset.i],f=el.dataset.f;
+ el.oninput=()=>{r[f]=f==='v'?n(el.value):el.value;render(false)};
+ if(f==='v')el.onblur=()=>{el.value=r.v?fm(r.v):''}}
+for(const b of $$('#rTab [data-del]'))b.onclick=()=>{S.rugi.splice(+b.dataset.del,1);render(true)};
+}
+function rugiLive(c){
+const byI=Object.fromEntries(c.rugi.map(r=>[r.i,r]));
+$$('#rTab tr').forEach((tr,i)=>{const x=byI[i];if(!x)return;
+ tr.querySelector('[data-o=use]').textContent=fm(x.use);tr.querySelector('[data-o=sisa]').textContent=fm(x.sisa);
+ tr.querySelector('[data-o=st]').innerHTML=x.ok?'Dapat dikompensasi':'<span class="kb">Kedaluwarsa / tidak valid</span>'});
+}
+
+function stmt(c){
+const l=c.lk,g=k=>n(S.lk[k]),R=[],emkm=S.std==='SAK EMKM';
+const sec=id=>{const s=LKD.find(s=>s.id===id),fl=s.neg&&id!=='bpp'?-1:1;s.items.filter(i=>g(i[0])).forEach(i=>{const t=i[1].replace(/^Dikurangi: /,'');R.push(['i',t[0].toUpperCase()+t.slice(1),(i[2]||1)*g(i[0])*fl])})};
+R.push(['h','Pendapatan']);sec('pend');R.push(['t','Pendapatan neto',l.pend]);
+R.push(['h','Beban pokok pendapatan']);sec('bpp');R.push(['t','Jumlah beban pokok pendapatan',-l.bpp]);
+R.push(['t','Laba bruto',l.bruto]);
+R.push(['h','Beban penjualan']);sec('bj');R.push(['t','Jumlah beban penjualan',-l.bj]);
+R.push(['h','Beban umum dan administrasi']);sec('bu');R.push(['t','Jumlah beban umum dan administrasi',-l.bu]);
+R.push(['t','Laba (rugi) usaha',l.usaha]);
+R.push(['h','Pendapatan (beban) lain-lain']);sec('lain');R.push(['t','Pendapatan (beban) lain-lain neto',l.lain]);
+R.push(['','Biaya keuangan',-l.bk]);
+if(l.asos)R.push(['','Bagian laba (rugi) entitas asosiasi',l.asos]);
+R.push(['t','Laba (rugi) sebelum pajak penghasilan',l.lsp]);
+R.push(['i',S.skema==='final'?'Beban pajak kini (termasuk PPh final)':'Beban pajak kini',-l.pjkKini]);
+if(!emkm)R.push(['i','Beban (manfaat) pajak tangguhan',-l.tang]);
+R.push(['g','Laba (rugi) tahun berjalan',l.lth]);
+if(!emkm){R.push(['h','Penghasilan komprehensif lain']);sec('oci');R.push(['g','Total penghasilan komprehensif tahun berjalan',l.tpk])}
+return R;
+}
+function reportRows(c){
+const R=[];const H=t=>R.push(['#',t]);const L=(a,b,v,s)=>R.push([a,b,v,s]);
+H('Identitas');
+L('','Nama wajib pajak',S.nama||'-');L('','NPWP',S.npwp||'-');L('','Tahun pajak',String(c.th));L('','Bentuk badan',S.jenis);if(S.klu)L('','KLU',S.klu);
+L('','Kerangka standar akuntansi',S.std);
+H('Laporan laba rugi dan penghasilan komprehensif lain ('+(S.std==='SAK'?'PSAK 201':S.std)+')');
+for(const r of stmt(c))if(r[0]==='h')L('',r[1].toUpperCase(),'');else L('',r[1],r[2],r[0]==='t'||r[0]==='g'?1:0);
+H('Lampiran 1 · Rekonsiliasi fiskal');
+L('1','Pendapatan neto',c.lk.pend);L('2','Beban pokok pendapatan',-c.lk.bpp);L('3','Laba bruto',c.lk.bruto,1);
+L('4','Beban usaha (penjualan, umum dan administrasi)',-c.lk.bebanUsaha);L('5','Pendapatan (beban) lain-lain neto',c.lk.lain);L('6','Biaya keuangan dan bagian laba entitas asosiasi',c.lk.asos-c.lk.bk);
+L('7','Laba (rugi) komersial sebelum pajak',c.lk.laba,1);
+c.all.forEach((k,i)=>L('8.'+(i+1),(k.u||'Koreksi')+' ('+(k.j==='tetap'?'beda tetap':'beda waktu')+(k.auto?', otomatis':'')+')',k.a==='+'?n(k.v):-n(k.v)));
+L('8','Jumlah koreksi fiskal neto',c.pos-c.neg,1);
+L('9','Penghasilan neto fiskal',c.neto,1);
+H('Induk SPT bagian C–D · Penghitungan PPh terutang');
+L('10','Kompensasi kerugian',-c.komp);
+L('11','Penghasilan kena pajak (dibulatkan ke bawah ribuan)',c.pkp,1);
+if(c.rugiBaru)L('','Rugi fiskal tahun ini (dapat dikompensasi s.d. '+(c.th+5)+')',c.rugiBaru);
+L('12','Skema tarif',({'31e':'Pasal 31E ayat (1)',umum:'Pasal 17 ayat (1) huruf b',tbk:'Pasal 17 ayat (2b)',final:'PPh final PP 55/2022 jo. PP 20/2026'})[S.skema]);
+if(S.skema==='31e'){L('','Peredaran bruto (uji fasilitas)',c.pb);L('','PKP yang mendapat fasilitas (Lampiran 8)',c.pkpF);L('','PKP tanpa fasilitas',c.pkp-c.pkpF)}
+if(S.skema==='final')L('','PPh final 0,5% × peredaran usaha (informasi)',c.final);
+L('13','PPh terutang',c.pph,1);
+H('Lampiran 3 & 6 · Kredit pajak');
+L('14a','PPh Pasal 22',S.p22);L('14b','PPh Pasal 23',S.p23);L('14c','PPh Pasal 24',S.p24);L('14d','PPh Pasal 25',S.p25);L('14e','STP PPh Pasal 25 (pokok)',S.stp);
+L('14','Jumlah kredit pajak',c.kredit,1);
+L('15',c.pph29>=0?'PPh kurang bayar (Pasal 29)':'PPh lebih bayar (Pasal 28A)',Math.abs(c.pph29),1);
+H('Angsuran PPh Pasal 25 tahun berikutnya');
+L('16','(PPh terutang − PPh 22, 23, 24) ÷ 12',c.ang25,1);
+return R;
+}
+function report(c){
+const R=reportRows(c);let h='',open=false;
+for(const r of R){if(r[0]==='#'){if(open)h+='</tbody></table>';h+=`<h4>${esc(r[1])}</h4><table><tbody>`;open=true;continue}
+ const v=typeof r[2]==='number'?rp(r[2]):esc(r[2]);h+=`<tr${r[3]?' class="tot"':''}><td style="width:3.5em;color:var(--mut)">${esc(r[0])}</td><td>${esc(r[1])}</td><td class="n">${v}</td></tr>`}
+h+='</tbody></table>';
+h+=`<p class="hint" style="margin-top:18px">Batas penyampaian SPT Tahunan PPh Badan tahun pajak ${c.th}: 30 April ${c.th+1}. PPh Pasal 29 dilunasi sebelum SPT disampaikan. Hasil ini alat bantu; periksa kembali dengan ketentuan yang berlaku dan isian Coretax.</p>`;
+$('#rep').innerHTML=h;
+}
+async function copy(txt,msg){if(window.Android&&Android.copy){Android.copy(txt);$('#cpMsg').textContent=msg;return}try{await navigator.clipboard.writeText(txt);$('#cpMsg').textContent=msg}catch(e){$('#cpMsg').textContent='Peramban menolak menyalin. Blok laporan lalu salin manual.'}}
+
+function render(full){
+save();const c=calc();
+if(full){korRows();rugiRows(c);trxRows()}else rugiLive(c);
+trxLive(c);
+$('#lkTab').innerHTML='<tbody>'+stmt(c).map(([s,a,b])=>`<tr class="${s}"><td>${esc(a)}</td><td class="n">${s==='h'?'':rp(b)}</td></tr>`).join('')+'</tbody>';
+for(const el of $$('[data-sub]'))el.textContent=rp(c.lk[el.dataset.sub]);
+$('#kSum').innerHTML=`<tr><td>Koreksi positif (tetap ${fm(c.posT)} · waktu ${fm(c.posW)})</td><td class="n">${rp(c.pos)}</td></tr><tr><td>Koreksi negatif (tetap ${fm(c.negT)} · waktu ${fm(c.negW)})</td><td class="n">${rp(-c.neg)}</td></tr><tr class="tot"><td>Penghasilan neto fiskal</td><td class="n">${rp(c.neto)}</td></tr>`;
+const exp=c.rugi.filter(r=>!r.ok&&r.v>0);
+$('#rNote').innerHTML=(c.rugiBaru?`<div class="note">Tahun ${c.th} rugi fiskal ${rp(c.rugiBaru)}; dapat dikompensasikan sampai tahun pajak ${c.th+5}.</div>`:'')+(exp.length?`<div class="note warn">${exp.length} baris berada di luar jendela ${c.th-5}–${c.th-1} dan tidak dikompensasikan.</div>`:'');
+let sk='';
+if(S.skema==='31e'){sk=c.pb>5e10?`<div class="note warn">Peredaran bruto ${rp(c.pb)} melebihi Rp50 miliar, jadi fasilitas Pasal 31E tidak berlaku dan tarif 22% dipakai.</div>`:`<div class="note">PKP fasilitas = (Rp4,8 miliar ÷ peredaran bruto) × PKP = ${rp(c.pkpF)}, dikenai 11%. Sisanya ${rp(c.pkp-c.pkpF)} dikenai 22%. Pilih opsi tarif Pasal 31E di Induk SPT dan isi Lampiran 8.</div>`}
+if(S.skema==='tbk')sk='<div class="note">Hanya untuk WP dalam negeri berbentuk perseroan terbuka dengan saham beredar di bursa minimal 40% dan syarat lain menurut PP 30/2020.</div>';
+if(S.skema==='final'){const no=['CV','Firma','PT'].includes(S.jenis);sk=`<div class="note${no?' warn':''}">PPh final 0,5% dihitung dari peredaran bruto bulanan dan dilunasi sendiri tiap bulan. ${no?'Berdasarkan PP 20/2026, CV, Firma dan PT biasa yang terdaftar setelah PP tersebut berlaku tidak lagi dapat memakai skema ini; yang terdaftar sebelumnya hanya sampai sisa jangka waktunya (CV/Firma 4 tahun, PT 3 tahun).':'Periksa jangka waktu dan batas peredaran bruto menurut PP 20/2026.'} Informasi: 0,5% × peredaran usaha = ${rp(c.final)}.</div>`}
+$('#skNote').innerHTML=sk;
+const kb=c.pph29>=0;
+$('#resL').textContent=kb?'PPh kurang bayar (Pasal 29)':'PPh lebih bayar (Pasal 28A)';
+$('#resV').textContent=rp(Math.abs(c.pph29));$('#resV').className='big '+(c.pph29>0?'kb':c.pph29<0?'lb':'');
+$('#resP').textContent=c.pph29===0?'Nihil':kb?'Bayar sebelum lapor SPT':'Lebih bayar';
+const st=[['Laba komersial',c.lk.laba],['Penghasilan neto fiskal',c.neto,`koreksi ${c.pos-c.neg>=0?'+':'−'}${fm(Math.abs(c.pos-c.neg))}`],['Penghasilan kena pajak',c.pkp,c.komp?`kompensasi rugi ${fm(c.komp)}`:''],['PPh terutang',c.pph,c.det,1],['Kredit pajak',c.kredit],['Angsuran PPh 25 per bulan',c.ang25,'untuk tahun '+(c.th+1)]];
+$('#metro').innerHTML=st.map(([a,b,s,h])=>`<li${h?' class="hl"':''}><span>${a}</span><b>${rp(b)}</b>${s?`<span>${esc(s)}</span>`:''}</li>`).join('');
+$('#due').textContent=`Batas lapor: 30 April ${c.th+1}`;
+report(c);
+}
+
+$('#preset').innerHTML=PRESETS.map((p,i)=>`<option value="${i}">${p[2]==='+'?'(+)':'(−)'} ${esc(p[0])}</option>`).join('');
+$('#addK').onclick=()=>{const p=PRESETS[$('#preset').value];S.kor.push({u:p[0],j:p[1],a:p[2],v:0});render(true);const ins=$$('#kTab input.num');ins[ins.length-1]?.focus()};
+$('#addX').onclick=()=>{S.trx.push({d:'',t:'biaya',v:0,nom:false,f:'',ov:'auto'});render(true);$$('#xTab input[data-f=d]').pop()?.focus()};
+$('#impT').onclick=()=>{const b=$('#impBox');b.hidden=!b.hidden;if(!b.hidden)$('#impTx').focus()};
+$('#impGo').onclick=()=>{const k=importRows($('#impTx').value);$('#impMsg').textContent=k?`${k} baris diimpor.`:'Tidak ada baris yang terbaca. Pastikan ada kolom jumlah.';if(k){$('#impTx').value='';render(true)}};
+$('#addR').onclick=()=>{S.rugi.push({th:String((n(S.tahun)||2026)-1),v:0});render(true)};
+$('#tabs').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;$$('#tabs button').forEach(x=>x.setAttribute('aria-selected',x===b));$$('section[role=tabpanel]').forEach(s=>s.classList.toggle('on',s.id===b.dataset.t));try{localStorage.setItem(KEY+'.tab',b.dataset.t)}catch(e){}};
+$('#tabs').onkeydown=e=>{if(!['ArrowRight','ArrowLeft'].includes(e.key))return;const bs=$$('#tabs button'),i=bs.indexOf(document.activeElement);const j=(i+(e.key==='ArrowRight'?1:-1)+bs.length)%bs.length;bs[j].focus();bs[j].click()};
+$('#demo').onclick=()=>{const M=1e6;S={...blank(),nama:'PT Sinar Kontoh Abadi',npwp:'0123456789012345',tahun:'2026',jenis:'PT',klu:'46900 Perdagangan besar',pj:'Direktur Utama',std:'SAK EP',skema:'31e',
+lk:Object.fromEntries(Object.entries({jual:12900,retur:400,pAwal:1200,beli:8300,angkut:150,returBeli:100,pAkhir:1250,bppJasa:100,bjGaji:420,bjIklan:180,bjKirim:140,bjEnt:58.5,bjLain:31.5,buGaji:1180,buImb:45,buSewa:96,buUtil:72,buSusut:210,buAmort:15,buAsur:24,buPel:38,buPerl:18,buProf:65,buJal:42,buSumb:15,buPajak:12,buDenda:6,buCkpn:30,buLain:22,plBunga:120,plDiv:60,plAset:35,plKurs:-8,plLain:12,blLain:15,bkBunga:85,bkAdm:5,asos:40,ptTang:-12,ociTetap:-8}).map(([k,v])=>[k,Math.round(v*M)])),
+lkx:{bjEnt:{nom:false,f:22*M,ov:'auto'},buImb:{nom:false,f:20*M,ov:'auto'},buSusut:{nom:false,f:168*M,ov:'auto'},buAmort:{nom:false,f:15*M,ov:'auto'},plAset:{nom:false,f:48*M,ov:'auto'}},p22:62000000,p23:18500000,p24:0,p25:150000000,stp:0,
+trx:[['PPh 21 ditanggung perusahaan (dalam beban gaji)','biaya',18000000],['Biaya pribadi pemegang saham (dalam beban umum lainnya)','biaya',12000000]].map(([d,t,v,nom,f])=>({d,t,v,nom:!!nom,f:f||'',ov:'auto'})),
+rugi:[{th:'2023',v:150000000}]};bind();render(true)};
+$('#reset').onclick=()=>{S=blank();bind();render(true)};
+$('#cpT').onclick=()=>copy(reportRows(calc()).map(r=>r[0]==='#'?'\n'+r[1]:[r[0],r[1],typeof r[2]==='number'?Math.round(r[2]):r[2]].join('\t')).join('\n'),'Tabel disalin. Tempel ke Excel atau Sheets.');
+$('#cpX').onclick=()=>copy($('#rep').innerText,'Teks laporan disalin.');
+try{const t=localStorage.getItem(KEY+'.tab');if(t)$(`#tabs [data-t="${t}"]`)?.click()}catch(e){}
+if(!Object.keys(S.lk).length&&!S.kor.length&&!S.trx.length)$('#demo').click();else{bind();render(true)}
+}
+</script>
+</body>
+</html>
